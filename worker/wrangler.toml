@@ -1,0 +1,24 @@
+name = "fifamap-ai"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+MODEL = "claude-haiku-5-5"
+ALLOWED_ORIGINS = "https://fifamap.org,https://www.fifamap.org"
+DATA_URL = "https://fifamap.org/data/planner-data.json"
+FREE_PER_DAY = "2"
+IP_PER_DAY = "20"
+PASS_PER_DAY = "60"
+GLOBAL_PER_DAY = "1500"
+# Payment Link IDs (plink_...), from the Stripe dashboard. Not secret.
+PLINK_TRIP = ""
+PLINK_MONTH = ""
+PLINK_PDF = ""
+
+[[d1_databases]]
+binding = "DB"
+database_name = "fifamap"
+database_id = "PASTE_ID_FROM_wrangler_d1_create"
+
+# Secrets, set with `npx wrangler secret put NAME`. Never commit them:
+#   ANTHROPIC_API_KEY, STRIPE_KEY (restricted, read-only), PASS_SECRET (long random string)

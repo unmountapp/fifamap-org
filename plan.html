@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Trip planner</title>
+<style>
+  :root { --fm: #c8102e; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a2e; background: #fff; }
+  header { border-bottom: 4px solid var(--fm); padding: 1rem; display: flex; gap: 1rem; align-items: center; }
+  header img { max-height: 48px; max-width: 200px; }
+  main, footer { max-width: 720px; margin: 0 auto; padding: 1rem; }
+  h1 { font-size: 1.25rem; margin: 0; }
+  label { display: block; font-weight: 600; margin: 1rem 0 .3rem; }
+  select, textarea { width: 100%; font: inherit; padding: .6rem; border: 1px solid #767676; border-radius: 8px; }
+  button { font: inherit; font-weight: 600; padding: .6rem 1rem; border-radius: 8px; border: 2px solid #1a1a2e; background: #fff; color: #1a1a2e; cursor: pointer; margin: .8rem .5rem 0 0; }
+  button:disabled { opacity: .5; cursor: default; }
+  footer { font-size: .8rem; color: #555; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header><img id="logo" alt="" hidden><h1 id="name">Trip planner</h1></header>
+<main>
+  <form id="form" hidden>
+    <div id="tourRow"><label for="tour">Your tour</label><select id="tour"></select></div>
+    <label for="lang">Language</label>
+    <select id="lang"><option value="en">English</option><option value="es">Español</option><option value="fr">Français</option><option value="pt">Português</option><option value="de">Deutsch</option><option value="ar">العربية</option><option value="ja">日本語</option><option value="zh">中文</option></select>
+    <label for="msg">What would you like to do on your free days?</label>
+    <textarea id="msg" rows="3" maxlength="1200" required></textarea>
+    <button id="go">Plan my free days</button>
+  </form>
+  <p id="status" role="status"></p>
+  <div id="out"></div>
+  <div id="actions" hidden><button id="pdf" type="button">Save as PDF</button><button id="share" type="button">Copy share link</button></div>
+</main>
+<footer id="foot"></footer>
+<script src="/planner-core.js"></script>
+<script>
+(async function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var q = new URLSearchParams(location.search), slug = q.get('partner'), trip = q.get('trip');
+  var brand = null, tours = [], plan = null, turns = [];
+  function applyBrand(b) {
+    brand = b;
+    $('name').textContent = b ? b.name + ' trip planner' : 'FIFAMap.org itinerary';
+    document.title = $('name').textContent;
+    if (b) document.documentElement.style.setProperty('--fm', b.color);
+    if (b && b.logo) { $('logo').src = b.logo; $('logo').hidden = false; }
+    $('foot').textContent = b ? (b.email ? 'Questions? ' + b.email : '') : 'FIFAMap.org is an independent fan-planning site and is not affiliated with FIFA.';
+  }
+  function show(p) {
+    plan = p;
+    $('out').dir = $('lang').value === 'ar' ? 'rtl' : 'ltr';
+    $('out').innerHTML = FMPlanner.daysHtml(p.days, $('lang').value);
+    $('actions').hidden = !p.days.length;
+  }
+  try {
+    if (trip) { var t = await FMPlanner.call('trips/' + encodeURIComponent(trip)); applyBrand(t.brand); show(t.plan); $('share').hidden = true; }
+    else if (slug) {
+      var p = await FMPlanner.call('partner/' + encodeURIComponent(slug));
+      applyBrand(p.brand); tours = p.tours;
+      tours.forEach(function (x) { $('tour').add(new Option(x.name, x.id)); });
+      $('tourRow').hidden = !tours.length;
+      var pick = function () {
+        turns = []; var x = tours.find(function (y) { return y.id === $('tour').value; });
+        if (x) show({ days: x.days.map(function (d) { return { date: d.date, city: d.city, title: d.locked ? d.title : 'Free day', locked: !!d.locked, items: (d.items || []) }; }) });
+      };
+      $('tour').onchange = pick; pick(); $('form').hidden = false;
+    } else { $('status').textContent = 'This link is incomplete. Please check it and try again.'; }
+  } catch (e) { $('status').textContent = /not_found/.test(e.code) ? 'We could not find that planner or trip.' : e.message; }
+
+  $('form').onsubmit = async function (ev) {
+    ev.preventDefault();
+    var msg = $('msg').value.trim(); if (!msg) return;
+    $('go').disabled = true; $('status').textContent = 'Planning your free days…';
+    try {
+      var r = await FMPlanner.plan({ message: msg, history: turns, lang: $('lang').value, partner: slug, tour: $('tour').value || undefined });
+      turns.push({ role: 'user', content: msg }, { role: 'assistant', content: r.reply + '\nPLAN: ' + JSON.stringify(r.days.filter(function (d) { return !d.locked; })) });
+      $('status').textContent = r.reply; if (r.days.length) show(r); $('msg').value = '';
+    } catch (e) { $('status').textContent = e.message; }
+    $('go').disabled = false;
+  };
+  $('pdf').onclick = function () { try { FMPlanner.print(plan, brand, $('lang').value); } catch (e) { $('status').textContent = e.message; } };
+  $('share').onclick = async function () {
+    try {
+      var url = await FMPlanner.share(plan, slug || undefined);
+      try { await navigator.clipboard.writeText(url); $('status').textContent = 'Link copied: ' + url; } catch (e) { $('status').textContent = 'Share link: ' + url; }
+    } catch (e) { $('status').textContent = e.message; }
+  };
+})();
+</script>
+</body>
+</html>
