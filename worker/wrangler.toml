@@ -18,7 +18,7 @@ PLINK_PDF = ""
 [[d1_databases]]
 binding = "DB"
 database_name = "fifamap"
-database_id = "PASTE_ID_FROM_wrangler_d1_create"
+database_id = "e2275cce-1f05-452c-b722-87350321357e"
 
 # Secrets, set with `npx wrangler secret put NAME`. Never commit them:
 #   ANTHROPIC_API_KEY, STRIPE_KEY (restricted, read-only), PASS_SECRET (long random string)
